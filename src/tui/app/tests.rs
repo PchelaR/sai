@@ -6,9 +6,11 @@ use std::sync::mpsc;
 use clap::ValueEnum;
 
 use super::{
-    Action, AgentChoice, App, ChatPurpose, Input, Loaded, Mode, Outcome, Progress, Session, Task,
+    Action, AgentChoice, App, BrowserAction, ChatPurpose, General, Input, Loaded, Mode, Outcome,
+    Progress, Session, Task,
 };
 use crate::agent::{Agent, Start};
+use crate::browser::Browser;
 use crate::chat::chats::{Chat, Chats};
 use crate::project::list::Row;
 use crate::snapshot::Snapshot;
@@ -142,6 +144,69 @@ fn general_keys_work_from_anywhere_in_the_list() {
         "unknown keys do nothing"
     );
     assert!(matches!(app.mode, Mode::Browse));
+}
+
+#[test]
+fn the_browser_opens_from_the_main_menu_without_projects() {
+    let mut app = App::default();
+    app.update(loaded(Vec::new()));
+    assert!(press(&mut app, KeyCode::Char('b')).is_none());
+    assert!(matches!(
+        app.mode,
+        Mode::ChooseBrowser {
+            action: None,
+            selected: 0
+        }
+    ));
+    assert!(press(&mut app, KeyCode::Esc).is_none());
+    assert!(matches!(app.mode, Mode::Browse));
+    app.selected = General::ALL
+        .iter()
+        .position(|item| matches!(item, General::Browser))
+        .unwrap();
+    assert!(press(&mut app, KeyCode::Enter).is_none());
+    assert!(press(&mut app, KeyCode::Enter).is_none());
+    assert!(matches!(
+        opened(press(&mut app, KeyCode::Enter)),
+        Some(Session::Browser(Browser::Firefox))
+    ));
+    press(&mut app, KeyCode::Char('b'));
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    assert!(matches!(
+        opened(press(&mut app, KeyCode::Enter)),
+        Some(Session::Browser(Browser::Webkit))
+    ));
+}
+
+#[test]
+fn the_browser_remove_menu_targets_the_selected_engine() {
+    let mut app = App::default();
+    app.update(loaded(Vec::new()));
+    press(&mut app, KeyCode::Char('b'));
+    press(&mut app, KeyCode::Down);
+    assert!(press(&mut app, KeyCode::Enter).is_none());
+    assert!(matches!(
+        app.mode,
+        Mode::ChooseBrowser {
+            action: Some(BrowserAction::Rm),
+            selected: 0
+        }
+    ));
+    assert!(press(&mut app, KeyCode::Esc).is_none());
+    assert!(matches!(
+        app.mode,
+        Mode::ChooseBrowser {
+            action: None,
+            selected: 1
+        }
+    ));
+    press(&mut app, KeyCode::Enter);
+    press(&mut app, KeyCode::Down);
+    assert!(matches!(
+        runs(press(&mut app, KeyCode::Enter)),
+        Some(Task::RemoveBrowser(Browser::Webkit))
+    ));
 }
 
 #[test]

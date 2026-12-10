@@ -8,7 +8,9 @@ use ratatui::DefaultTerminal;
 use crate::agent::{Agent, Start};
 use crate::project::folders::{self, Plan};
 use crate::project::{Registry, change, history, remove, rename, stop};
-use crate::{chat, doctor, logs, output, reset, services, shell, snapshot, update, upgrade};
+use crate::{
+    browser, chat, doctor, logs, output, reset, services, shell, snapshot, update, upgrade,
+};
 
 pub enum Action {
     Open(Session),
@@ -20,6 +22,7 @@ pub enum Action {
 pub enum Session {
     Chat(String, Start),
     Shell(String),
+    Browser(browser::Browser),
     History(String),
     Services(String),
     Vps,
@@ -48,6 +51,7 @@ pub enum Task {
         target: Option<String>,
     },
     Stop(String),
+    RemoveBrowser(browser::Browser),
     Remove {
         name: String,
         purge: bool,
@@ -73,6 +77,7 @@ impl Task {
             Task::Rename { project, name } => format!("rename {project} {name}"),
             Task::Restore { snapshot, .. } => format!("restore {snapshot}"),
             Task::Stop(name) => format!("stop {name}"),
+            Task::RemoveBrowser(engine) => format!("remove {}", engine.label()),
             Task::Remove { name, purge: false } => format!("rm {name}"),
             Task::Remove { name, purge: true } => format!("rm {name} --purge"),
             Task::Update => "update".to_owned(),
@@ -89,6 +94,7 @@ pub fn open(terminal: &mut DefaultTerminal, session: Session) -> Result<()> {
     let result = match session {
         Session::Chat(project, start) => chat::run(Some(&project), None, start),
         Session::Shell(project) => shell::run(Some(&project)),
+        Session::Browser(engine) => browser::run(None, engine),
         Session::History(project) => history::run(Some(&project)).and_then(|()| wait_for_enter()),
         Session::Services(project) => services::menu::run(Some(&project)),
         Session::Vps => shell::vps(),
@@ -142,6 +148,7 @@ fn execute(task: Task) -> Result<()> {
             snapshot::restore(registry.get(&project)?, &snapshot, target.as_deref())
         }
         Task::Stop(name) => stop::run(Some(&name)),
+        Task::RemoveBrowser(engine) => browser::remove(engine),
         Task::Remove { name, purge } => remove::run(&name, purge),
         Task::Update => update::run(),
         Task::Upgrade => upgrade::run(true),

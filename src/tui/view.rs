@@ -9,8 +9,9 @@ use ratatui::widgets::{
 
 use super::app::{AgentChoice, App, ChatPurpose, Input, Mode};
 use super::explorer::{Arrow, Explorer, Mark};
-use super::menu::{General, ProjectItem};
+use super::menu::{BrowserAction, General, ProjectItem};
 use crate::agent::Agent;
+use crate::browser::Browser;
 use crate::chat::chats::Chats;
 use crate::output::{printable, printable_line};
 use crate::project::size::human;
@@ -45,6 +46,26 @@ pub fn render(frame: &mut Frame, app: &App) {
         Mode::ProjectMenu { selected } => render_project_menu(frame, app, *selected),
         Mode::Input { purpose, value } => render_input(frame, app, purpose, value),
         Mode::ChooseAgent { selected, purpose } => render_agents(frame, *selected, purpose),
+        Mode::ChooseBrowser {
+            action: None,
+            selected,
+        } => render_choice(
+            frame,
+            " browser ",
+            *selected,
+            BrowserAction::ALL.iter().map(|action| action.name()),
+        ),
+        Mode::ChooseBrowser {
+            action: Some(action),
+            selected,
+        } => render_choice(
+            frame,
+            &format!(" browser {} ", action.name()),
+            *selected,
+            Browser::value_variants()
+                .iter()
+                .map(|browser| browser.label()),
+        ),
         Mode::LoadingChats { project, .. } => {
             let area = popup(frame.area(), 60, 3);
             frame.render_widget(Clear, area);
@@ -258,11 +279,29 @@ fn render_agents(frame: &mut Frame, selected: usize, purpose: &AgentChoice) {
         AgentChoice::Attach { .. } => " agent for the new project ",
         AgentChoice::Change { .. } => " switch agent ",
     };
-    let agents = Agent::value_variants();
-    let items = agents.iter().map(|agent| ListItem::new(agent.name()));
-    let area = popup(frame.area(), 30, agents.len() as u16 + 2);
+    render_choice(
+        frame,
+        title,
+        selected,
+        Agent::value_variants().iter().map(|agent| agent.name()),
+    );
+}
+
+fn render_choice<'a>(
+    frame: &mut Frame,
+    title: &str,
+    selected: usize,
+    labels: impl ExactSizeIterator<Item = &'a str>,
+) {
+    let area = popup(frame.area(), 30, labels.len() as u16 + 2);
     frame.render_widget(Clear, area);
-    render_list(frame, area, title, items, Some(selected));
+    render_list(
+        frame,
+        area,
+        title,
+        labels.map(ListItem::new),
+        Some(selected),
+    );
 }
 
 fn render_chat_view(frame: &mut Frame, title: &str, lines: &[String], scroll: usize) {
@@ -715,7 +754,9 @@ fn footer_keys(mode: &Mode) -> &'static str {
             "[Space] check   [→] [←] open, close   [/] type a path   [Enter] apply   [Esc] cancel"
         }
         Mode::Apply { .. } => "",
-        Mode::ChooseAgent { .. } => "[↑] [↓] move   [Enter] choose   [Esc] cancel",
+        Mode::ChooseAgent { .. } | Mode::ChooseBrowser { .. } => {
+            "[↑] [↓] move   [Enter] choose   [Esc] cancel"
+        }
         Mode::Confirm { .. } => "[y] confirm   [n] cancel",
         Mode::Running { result: None, .. } => "working, please wait…",
         Mode::Running { .. } => "[Enter] back",
@@ -748,6 +789,7 @@ mod tests {
     use crate::status::Vps;
     use crate::tui::app::{AgentChoice, App, ChatPurpose, Input, Mode};
     use crate::tui::loader::Loaded;
+    use crate::tui::menu::BrowserAction;
 
     fn row(name: &str, state: &str, only_on_vps: bool) -> Row {
         Row {
@@ -849,6 +891,14 @@ mod tests {
                 purpose: AgentChoice::Change {
                     project: "shop".to_owned(),
                 },
+            },
+            Mode::ChooseBrowser {
+                action: None,
+                selected: 1,
+            },
+            Mode::ChooseBrowser {
+                action: Some(BrowserAction::Rm),
+                selected: 1,
             },
             Mode::LoadingChats {
                 project: "shop".to_owned(),

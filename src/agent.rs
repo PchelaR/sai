@@ -55,13 +55,6 @@ impl Agent {
         }
     }
 
-    pub fn login_file(self) -> &'static str {
-        match self {
-            Agent::Claude => ".credentials.json",
-            Agent::Codex => "auth.json",
-        }
-    }
-
     pub fn sign_in_pages(self) -> &'static [&'static str] {
         match self {
             Agent::Claude => &[

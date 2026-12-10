@@ -184,6 +184,24 @@ pub fn interactive(command: &str) -> Result<()> {
     }
 }
 
+pub fn stream(command: &str) -> Result<Child> {
+    Command::new(ssh::program("ssh"))
+        .args(["-T", "-C", "-o", "BatchMode=yes", "-o", "ConnectTimeout=10"])
+        .args([
+            "-o",
+            "ServerAliveInterval=10",
+            "-o",
+            "ServerAliveCountMax=3",
+        ])
+        .arg(HOST_ALIAS)
+        .arg(command)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .context(SSH_MISSING)
+}
+
 fn spawn(name: &str, script: &str, args: &[&str]) -> Result<Child> {
     logs::line(&format!(
         "ssh {HOST_ALIAS} script {name}, args: {}",

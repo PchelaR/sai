@@ -1,5 +1,6 @@
 mod agent;
 mod attach;
+mod browser;
 mod chat;
 mod completions;
 mod config;
@@ -82,6 +83,16 @@ enum Command {
         project: Option<String>,
     },
     Vps,
+    #[command(
+        about = "Run or remove a browser on the VPS",
+        args_conflicts_with_subcommands = true
+    )]
+    Browser {
+        #[command(subcommand)]
+        action: Option<BrowserCommand>,
+        #[command(flatten)]
+        options: BrowserRun,
+    },
     Change {
         #[arg(value_enum)]
         agent: Agent,
@@ -142,6 +153,25 @@ enum Command {
     ImageTags,
 }
 
+#[derive(clap::Args)]
+struct BrowserRun {
+    #[arg(help = "Use the project's network and open its pending sign-in link")]
+    project: Option<String>,
+    #[arg(long, value_enum, default_value = "firefox")]
+    engine: browser::Browser,
+}
+
+#[derive(Subcommand)]
+enum BrowserCommand {
+    #[command(about = "Open a browser on the VPS inside the terminal")]
+    Run(BrowserRun),
+    #[command(about = "Remove a browser's containers and images from the VPS")]
+    Rm {
+        #[arg(value_enum)]
+        engine: Option<browser::Browser>,
+    },
+}
+
 #[derive(Parser)]
 #[command(version, about)]
 struct Cli {
@@ -166,7 +196,9 @@ async fn main() -> anyhow::Result<()> {
     });
     let interactive = matches!(
         cli.command,
-        None | Some(Command::Chat { .. } | Command::Shell { .. } | Command::Vps)
+        None | Some(
+            Command::Chat { .. } | Command::Shell { .. } | Command::Vps | Command::Browser { .. }
+        )
     );
     let presence = presence::enter(interactive);
     let result = run(cli).await;
@@ -231,6 +263,13 @@ async fn run(cli: Cli) -> anyhow::Result<()> {
         Command::Chats { project, rm, show } => chat::list(project.as_deref(), rm, show),
         Command::Shell { project } => shell::run(project.as_deref()),
         Command::Vps => shell::vps(),
+        Command::Browser { action, options } => match action {
+            Some(BrowserCommand::Rm { engine }) => browser::choose_removal(engine),
+            Some(BrowserCommand::Run(options)) => {
+                browser::run(options.project.as_deref(), options.engine)
+            }
+            None => browser::run(options.project.as_deref(), options.engine),
+        },
         Command::Change { agent, project } => project::change::run(project.as_deref(), agent),
         Command::Resolve { project } => resolve::run(project.as_deref()),
         Command::Files { project, folder } => {

@@ -1,61 +1,24 @@
-use std::collections::HashSet;
-use std::process::{Command, Stdio};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::thread;
-use std::time::{Duration, Instant};
-
 use crate::agent::Agent;
-use crate::{logs, remote};
+use crate::remote;
 
-const WATCH: &str = include_str!("watch_login.sh");
-const LOGGED_IN: &str = "logged-in";
-const POLL: Duration = Duration::from_secs(2);
-const GIVE_UP: Duration = Duration::from_secs(15 * 60);
+const CAPTURE: &str = include_str!("watch_login.sh");
 const MAX_URL: usize = 4096;
 
-pub struct Watcher {
-    stop: Arc<AtomicBool>,
-}
-
-impl Drop for Watcher {
-    fn drop(&mut self) {
-        self.stop.store(true, Ordering::Relaxed);
-    }
-}
-
-pub fn watch(container: &str, agent: Agent) -> Watcher {
-    let stop = Arc::new(AtomicBool::new(false));
-    let flag = Arc::clone(&stop);
-    let container = container.to_owned();
-    thread::spawn(move || {
-        let started = Instant::now();
-        let mut opened = HashSet::new();
-        while !flag.load(Ordering::Relaxed) && started.elapsed() < GIVE_UP {
-            let Some(screen) =
-                remote::probe(WATCH, &[agent.login_file(), &container, agent.name()])
-            else {
-                thread::sleep(POLL);
-                continue;
-            };
-            if screen.trim() == LOGGED_IN {
-                return;
-            }
-            if let Some(url) = sign_in_url(&screen, agent.sign_in_pages())
-                && opened.insert(url.clone())
-            {
-                open_browser(&url);
-            }
-            thread::sleep(POLL);
-        }
-    });
-    Watcher { stop }
+pub fn url(container: &str, agent: Agent) -> Option<String> {
+    let screen = remote::probe(CAPTURE, &[container, agent.name()])?;
+    sign_in_url(&screen, agent.sign_in_pages())
 }
 
 fn sign_in_url(screen: &str, pages: &[&str]) -> Option<String> {
     let lines: Vec<&str> = screen.lines().map(str::trim).collect();
     for (index, line) in lines.iter().enumerate() {
-        let Some(start) = pages.iter().filter_map(|page| line.find(page)).min() else {
+        let Some(start) = line.char_indices().find_map(|(index, _)| {
+            let boundary = line[..index]
+                .chars()
+                .next_back()
+                .is_none_or(char::is_whitespace);
+            (boundary && pages.iter().any(|page| line[index..].starts_with(page))).then_some(index)
+        }) else {
             continue;
         };
         let first = &line[start..];
@@ -78,26 +41,6 @@ fn sign_in_url(screen: &str, pages: &[&str]) -> Option<String> {
 
 fn url_char(character: char) -> bool {
     character.is_ascii_alphanumeric() || "-._~:/?#[]@!$&'()*+,;=%".contains(character)
-}
-
-fn open_browser(url: &str) {
-    logs::line("opening the sign-in page of the agent in the browser");
-    let mut command = if cfg!(windows) {
-        let mut command = Command::new("rundll32");
-        command.arg("url.dll,FileProtocolHandler");
-        command
-    } else if cfg!(target_os = "macos") {
-        Command::new("open")
-    } else {
-        Command::new("xdg-open")
-    };
-    command
-        .arg(url)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .ok();
 }
 
 #[cfg(test)]

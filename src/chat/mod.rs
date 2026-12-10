@@ -1,5 +1,5 @@
 pub mod chats;
-mod login;
+pub(crate) mod login;
 
 use std::io::IsTerminal;
 
@@ -56,7 +56,6 @@ pub fn run(name: Option<&str>, agent: Option<Agent>, start: Start) -> Result<()>
         "{} || {{ status=$?; echo; echo \"The agent exited with status $status, press Enter to close\"; read line; }}",
         agent.command(&start)
     );
-    let watcher = login::watch(&attached.project.id(), agent);
     let container = quote::shell(&attached.project.id());
     // An agent started by an older sai keeps its tmux settings, reload them on every attach
     let result = remote::interactive(&format!(
@@ -65,7 +64,6 @@ pub fn run(name: Option<&str>, agent: Option<Agent>, start: Start) -> Result<()>
         agent.name(),
         quote::shell(&command)
     ));
-    drop(watcher);
     review::after_chat(&name);
     for target in attached.project.targets() {
         if let Err(error) = crate::mutagen::finish_deletions(&target)

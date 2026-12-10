@@ -58,6 +58,13 @@ impl App {
                 self.ask(Input::Project, suggested)
             }
             General::Vps => open(Session::Vps),
+            General::Browser => {
+                self.mode = Mode::ChooseBrowser {
+                    action: None,
+                    selected: 0,
+                };
+                None
+            }
             General::Update => run(Task::Update),
             General::Upgrade => match upgrade::installed() {
                 Some(version) => self.offer_restart(version),
@@ -69,6 +76,53 @@ impl App {
             General::Refresh => Some(Outcome::Refresh),
             General::Quit => Some(Outcome::Quit),
         }
+    }
+
+    pub(super) fn choose_browser(
+        &mut self,
+        action: Option<BrowserAction>,
+        selected: usize,
+        key: KeyEvent,
+    ) -> Option<Outcome> {
+        let browsers = Browser::value_variants();
+        let items = if action.is_some() {
+            browsers.len()
+        } else {
+            BrowserAction::ALL.len()
+        };
+        let selected = match key.code {
+            KeyCode::Enter => {
+                return match action {
+                    Some(BrowserAction::Run) => open(Session::Browser(browsers[selected])),
+                    Some(BrowserAction::Rm) => run(Task::RemoveBrowser(browsers[selected])),
+                    None => {
+                        self.mode = Mode::ChooseBrowser {
+                            action: Some(BrowserAction::ALL[selected]),
+                            selected: 0,
+                        };
+                        None
+                    }
+                };
+            }
+            KeyCode::Esc => {
+                if let Some(action) = action {
+                    let selected = BrowserAction::ALL
+                        .iter()
+                        .position(|item| *item == action)
+                        .unwrap_or_default();
+                    self.mode = Mode::ChooseBrowser {
+                        action: None,
+                        selected,
+                    };
+                }
+                return None;
+            }
+            KeyCode::Up | KeyCode::Char('k') => selected.saturating_sub(1),
+            KeyCode::Down | KeyCode::Char('j') => (selected + 1).min(items - 1),
+            _ => selected,
+        };
+        self.mode = Mode::ChooseBrowser { action, selected };
+        None
     }
 
     pub(super) fn project_menu(&mut self, selected: usize, key: KeyEvent) -> Option<Outcome> {

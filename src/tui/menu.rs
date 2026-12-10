@@ -2,6 +2,7 @@
 pub enum General {
     Attach,
     Vps,
+    Browser,
     Update,
     Upgrade,
     Doctor,
@@ -12,9 +13,10 @@ pub enum General {
 }
 
 impl General {
-    pub const ALL: [General; 9] = [
+    pub const ALL: [General; 10] = [
         General::Attach,
         General::Vps,
+        General::Browser,
         General::Update,
         General::Upgrade,
         General::Doctor,
@@ -28,6 +30,7 @@ impl General {
         match self {
             General::Attach => "attach",
             General::Vps => "vps",
+            General::Browser => "browser",
             General::Update => "update",
             General::Upgrade => "upgrade",
             General::Doctor => "doctor",
@@ -42,6 +45,7 @@ impl General {
         match self {
             General::Attach => "Add a folder to a project",
             General::Vps => "Shell on the VPS",
+            General::Browser => "Run or remove a browser on the VPS",
             General::Update => "Rebuild images",
             General::Upgrade => "Install the latest sai",
             General::Doctor => "Check everything",
@@ -56,6 +60,7 @@ impl General {
         match self {
             General::Attach => 'a',
             General::Vps => 'v',
+            General::Browser => 'b',
             General::Update => 'u',
             General::Upgrade => 'U',
             General::Doctor => 'g',
@@ -63,6 +68,23 @@ impl General {
             General::Reset => 'R',
             General::Refresh => 'r',
             General::Quit => 'q',
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum BrowserAction {
+    Run,
+    Rm,
+}
+
+impl BrowserAction {
+    pub const ALL: [Self; 2] = [Self::Run, Self::Rm];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Run => "run",
+            Self::Rm => "rm",
         }
     }
 }

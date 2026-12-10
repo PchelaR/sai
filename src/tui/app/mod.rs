@@ -8,9 +8,10 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent};
 use super::actions::{Action, Progress, Session, Task};
 use super::explorer::{Explorer, Step};
 use super::loader::Loaded;
-use super::menu::{General, ProjectItem};
+use super::menu::{BrowserAction, General, ProjectItem};
 use crate::agent::Agent;
 use crate::agent::Start;
+use crate::browser::Browser;
 use crate::chat::chats::{self, Chats};
 use crate::project::folders::Plan;
 use crate::project::list::{self, Row};
@@ -70,6 +71,10 @@ pub enum Mode {
     ChooseAgent {
         selected: usize,
         purpose: AgentChoice,
+    },
+    ChooseBrowser {
+        action: Option<BrowserAction>,
+        selected: usize,
     },
     LoadingChats {
         project: String,
@@ -334,6 +339,7 @@ impl App {
             Mode::ProjectMenu { selected } => self.project_menu(selected, key),
             Mode::Input { purpose, value } => self.input(purpose, value, key),
             Mode::ChooseAgent { selected, purpose } => self.choose_agent(selected, purpose, key),
+            Mode::ChooseBrowser { action, selected } => self.choose_browser(action, selected, key),
             Mode::LoadingChats {
                 project,
                 agent,
